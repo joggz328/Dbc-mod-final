@@ -1,0 +1,42 @@
+name: Compilar mod
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Abrir o zip
+        run: |
+          unzip -q DBCGuerraCorePlus-build.zip -d proj
+          cd proj
+          git init -q
+          git config user.email build@example.com
+          git config user.name build
+          git add -A
+          git commit -qm build
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version-file: proj/.java-version
+      - name: Compilar
+        working-directory: proj
+        env:
+          VERSION: 1.0.0-rc8
+        run: |
+          set -o pipefail
+          bash gradlew build --no-configuration-cache --stacktrace 2>&1 | tee ../log.txt
+      - name: Mostrar erros
+        if: failure()
+        run: |
+          grep -E -A2 'error:|What went wrong' log.txt | head -10 | while IFS= read -r linha; do
+            echo "::error::$linha"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultado
+          path: |
+            proj/build/libs/*.jar
+            log.txt
